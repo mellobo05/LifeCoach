@@ -1,0 +1,14 @@
+{
+  "name": "life-coach-agent",
+  "description": "Life Coach Assistant optimized for low latency (gemini-2.5-flash-lite)",
+  "model": "gemini-2.5-flash-lite",
+  "resources": {
+    "cpu": 1,
+    "memory_gb": 2,
+    "gpu": 0
+  },
+  "entrypoint": "agent.py",
+  "env": {
+    "USE_LLM": "true"
+  }
+}

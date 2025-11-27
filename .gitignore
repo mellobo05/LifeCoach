@@ -1,0 +1,55 @@
+# Environment variables and API keys
+.env
+*.env
+.env.local
+.env.*.local
+
+# Google Cloud credentials
+gcloud_credentials.json
+kaggle_gcloud_oauth.json
+*credentials*.json
+*secret*.json
+*.json
+!sample_agent/.agent_engine_config.json
+
+# API Keys - extra protection (any file with these patterns)
+*api_key*
+*API_KEY*
+*apikey*
+*secret*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Memory data
+memory_data/
+
+# Backup files
+*.backup
+*_backup.*
+demo_notebook_backup.ipynb

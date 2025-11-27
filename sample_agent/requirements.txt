@@ -1,0 +1,4 @@
+google-cloud-aiplatform>=1.38
+google-api-core>=2.11
+flask
+uvicorn
