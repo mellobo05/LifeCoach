@@ -240,7 +240,7 @@ How do I track my progress?
 
 **Agent:** *Updates goal progress*
 
-**You:** "Schedule 30 minutes of Spanish practice every day at 7 PM"
+**You:** "Schedule 30 minutes of Spanish practice every day at 7 "
 
 **Agent:** *Adds recurring practice sessions to schedule*
 

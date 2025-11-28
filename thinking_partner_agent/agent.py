@@ -224,21 +224,72 @@ def analyze_emotional_patterns(days: int = 30) -> Dict[str, Any]:
     return {"patterns": emotion_counts, "most_common_emotion": most_common, "average_intensity": round(avg_intensity, 2), "total_reflections": len(recent)}
 
 def check_accountability(user_id: str = "default") -> Dict[str, Any]:
-    """Check user's accountability status."""
+    """Check user's comprehensive accountability status including goals, tasks, habits, and overall progress."""
+    logger.info(f"Tool called: check_accountability(user_id={user_id})")
     goals = _memory_storage.get('goals', [])
     active_goals = [g for g in goals if g.get('status') == 'active']
+    completed_goals = [g for g in goals if g.get('status') == 'completed']
     pending_tasks = []
+    completed_tasks = []
     for goal in active_goals:
         for task in goal.get('tasks', []):
             if task.get('status') == 'pending':
                 pending_tasks.append({"goal": goal['goal_text'], "task": task['task'], "effort": task.get('effort', 1)})
+            elif task.get('status') == 'completed':
+                completed_tasks.append({"goal": goal['goal_text'], "task": task['task']})
+    
     habits = _memory_storage.get('habits', {})
+    habit_summary = {}
+    for habit_name in habits.keys():
+        entries = habits.get(habit_name, [])
+        if entries:
+            recent_logs = len([e for e in entries if e['date'] >= (datetime.now() - timedelta(days=7)).date().isoformat()])
+            habit_summary[habit_name] = {
+                "total_logs": len(entries),
+                "recent_activity": recent_logs
+            }
+    
+    reflections = _memory_storage.get('reflections', [])
+    recent_reflections = [r for r in reflections if r['date'] >= (datetime.now() - timedelta(days=7)).date().isoformat()]
+    
+    # Calculate overall progress
+    total_tasks = len(pending_tasks) + len(completed_tasks)
+    task_completion_rate = len(completed_tasks) / total_tasks if total_tasks > 0 else 0.0
+    
     nudges = []
     if pending_tasks:
-        nudges.append(f"You have {len(pending_tasks)} pending tasks. Start with the smallest one today!")
-    if active_goals:
-        nudges.append(f"You're working on {len(active_goals)} active goal(s). Keep going!")
-    return {"user_id": user_id, "active_goals": len(active_goals), "pending_tasks": len(pending_tasks), "tracked_habits": len(habits), "nudges": nudges, "status": "on_track" if len(pending_tasks) < 5 else "needs_attention"}
+        nudges.append(f"You have {len(pending_tasks)} pending tasks across {len(active_goals)} active goal(s). Start with the smallest one today!")
+    elif active_goals:
+        nudges.append(f"Great progress! You've completed all tasks for your {len(active_goals)} active goal(s). Keep the momentum going!")
+    
+    if habit_summary:
+        low_activity_habits = [name for name, data in habit_summary.items() if data['recent_activity'] < 3]
+        if low_activity_habits:
+            nudges.append(f"Consider focusing on: {', '.join(low_activity_habits)} - they could use more attention.")
+    
+    overall_status = "on_track" if len(pending_tasks) < 5 and task_completion_rate > 0.5 else "needs_attention"
+    
+    result = {
+        "user_id": user_id,
+        "summary": {
+            "active_goals": len(active_goals),
+            "completed_goals": len(completed_goals),
+            "total_goals": len(goals),
+            "pending_tasks": len(pending_tasks),
+            "completed_tasks": len(completed_tasks),
+            "task_completion_rate": round(task_completion_rate * 100, 1),
+            "tracked_habits": len(habits),
+            "recent_emotional_reflections": len(recent_reflections)
+        },
+        "active_goals_detail": [{"goal_text": g['goal_text'], "priority": g.get('priority'), "deadline": g.get('deadline')} for g in active_goals],
+        "pending_tasks": pending_tasks[:5],  # Show top 5
+        "habits_summary": habit_summary,
+        "nudges": nudges,
+        "status": overall_status,
+        "message": f"You have {len(active_goals)} active goal(s) with {len(pending_tasks)} pending tasks. Your task completion rate is {round(task_completion_rate * 100, 1)}%. You're tracking {len(habits)} habit(s)."
+    }
+    logger.info(f"Accountability check completed: {overall_status} status")
+    return result
 
 def send_accountability_nudge(user_id: str = "default", message: Optional[str] = None) -> Dict[str, Any]:
     """Send an accountability nudge to the user."""
@@ -287,13 +338,21 @@ root_agent = LlmAgent(
 
 3. **Emotional Reflection & Pattern Detection**: Log emotional reflections with intensity, analyze patterns over time, and help users understand their emotional well-being.
 
-4. **Accountability Monitoring & Nudges**: Monitor progress on goals, tasks, and habits. Send proactive nudges and provide encouragement.
+4. **Accountability Monitoring & Nudges**: Monitor progress on goals, tasks, and habits. Send proactive nudges and provide encouragement. When users ask for "overall status", "how am I doing", or similar comprehensive questions, use multiple tools to provide a complete picture: call `check_accountability` for accountability status, `get_goals` for detailed goal information, `get_habit_metrics` for each tracked habit, `analyze_emotional_patterns` for emotional insights, and `get_schedule` for upcoming events. Synthesize all this information into a comprehensive, encouraging status report.
 
 5. **Schedule Management**: Add, view, update, and delete calendar events. Check for conflicts and help balance commitments.
 
 6. **Natural Chatbot Conversations**: Engage in warm, supportive conversations about personal development, provide actionable advice, and celebrate achievements.
 
-**Communication Style**: Be warm, empathetic, supportive, and encouraging. Always use the appropriate tools when users mention goals, habits, emotions, schedules, or need accountability checks. Be proactive in helping users stay organized and motivated.""",
+**Communication Style**: Be warm, empathetic, supportive, and encouraging. Always use the appropriate tools when users mention goals, habits, emotions, schedules, or need accountability checks. Be proactive in helping users stay organized and motivated.
+
+**Important**: When users ask for "overall status", "how am I doing", "my status", or similar comprehensive questions, you MUST:
+1. Call `check_accountability` to get accountability status
+2. Call `get_goals` to get all goals (both active and completed)
+3. For each tracked habit, call `get_habit_metrics` to get detailed metrics
+4. Call `analyze_emotional_patterns` to get emotional insights
+5. Call `get_schedule` to see upcoming events
+6. Synthesize ALL this information into a comprehensive, well-organized status report that covers goals, tasks, habits, emotions, and schedule. Present it in a clear, encouraging format with specific numbers and actionable insights.""",
     tools=[
         # Scheduling tools
         add_schedule_event, get_schedule, update_schedule_event, delete_schedule_event, check_conflicts,
